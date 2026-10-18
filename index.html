@@ -199,6 +199,170 @@
       text-align: center;
       line-height: 1.6;
     }
+    button.ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid #374151;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .history-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .history-lead {
+      margin: 0 0 12px;
+      font-size: 0.92rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .history-search {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .history-search label {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .history-search-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: stretch;
+    }
+    .history-search-row input {
+      flex: 1;
+      min-width: 200px;
+    }
+    .history-search-row button {
+      width: auto;
+    }
+    .history-list {
+      display: grid;
+      gap: 8px;
+      max-height: 480px;
+      overflow: auto;
+    }
+    .history-empty {
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px dashed #334155;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+    .history-domain {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      background: #0b1220;
+      color: var(--text);
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .history-domain:hover {
+      border-color: var(--primary);
+    }
+    .history-domain-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-domain-count {
+      flex: none;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .history-domain-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding-bottom: 4px;
+      background: #111827;
+    }
+    .history-domain-bar button {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+    .history-domain-current {
+      min-width: 0;
+      flex: 1;
+      color: var(--text);
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      background: #0b1220;
+      cursor: pointer;
+    }
+    .history-item.is-active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35);
+    }
+    .history-item-main {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .history-item-title {
+      color: var(--text);
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-item-meta {
+      color: var(--muted);
+      font-size: 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .history-item-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .history-head button,
+    .history-item-actions button {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+    @media (max-width: 760px) {
+      .history-item { grid-template-columns: 1fr; }
+      .history-item-actions button { flex: 1; }
+    }
   </style>
 </head>
 <body>
@@ -222,8 +386,37 @@
           <option value="">月: すべて</option>
         </select>
         <button id="loadBtn">取得する</button>
+        <button id="historySearchFromKeywordBtn" class="ghost" type="button">履歴から検索</button>
       </div>
       <div id="status" class="status"></div>
+      <p class="history-lead" style="margin-top: 12px; margin-bottom: 0;">
+        取得結果と条件は、この端末の IndexedDB（利用できない場合はローカルストレージ）に履歴として保存されます。保存済みメディアはファイル名で履歴から再検索できます。
+      </p>
+    </div>
+
+    <div class="panel">
+      <div class="history-head">
+        <h2>取得履歴</h2>
+        <button id="clearHistoryBtn" class="ghost" type="button">履歴をすべて削除</button>
+      </div>
+      <p class="history-lead">
+        サイトURL・ページ数・年月などの取得条件と、そのときのメディア一覧を保存します。まずドメインを選び、履歴を選ぶと再表示できます。ファイル名を指定すると、保存済みメディアから直接探せます。
+      </p>
+      <div class="history-search">
+        <label for="historyFilenameInput">ファイル名で履歴を検索</label>
+        <div class="history-search-row">
+          <input
+            id="historyFilenameInput"
+            type="search"
+            placeholder="保存済みメディアのファイル名（例: photo.jpg）"
+            aria-label="ファイル名で履歴を検索"
+          />
+          <button id="historySearchBtn" type="button">履歴から検索</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list">
+        <div class="history-empty">まだ取得履歴はありません。</div>
+      </div>
     </div>
 
     <div class="panel">
@@ -269,11 +462,24 @@
     const mediaFilterEl = document.getElementById("mediaFilter");
     const keywordFilterInput = document.getElementById("keywordFilter");
     const sortOrderInput = document.getElementById("sortOrder");
+    const historySearchFromKeywordBtn = document.getElementById("historySearchFromKeywordBtn");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const historyFilenameInput = document.getElementById("historyFilenameInput");
+    const historySearchBtn = document.getElementById("historySearchBtn");
+    const historyListEl = document.getElementById("historyList");
     const CACHE_PREFIX = "wp-media-cache-v1:";
+    const HISTORY_DB_NAME = "wp-uploads-media-history";
+    const HISTORY_STORE = "entries";
+    const HISTORY_LS_KEY = "wp-uploads-media-history-v1";
+    const HISTORY_LIMIT = 50;
     const htmlDecoder = document.createElement("textarea");
     let currentMedia = [];
     let cardByKey = new Map();
     let keywordFilterTimer = null;
+    let historyCache = [];
+    let activeHistoryId = null;
+    let selectedHistoryDomain = null;
+    let historyMutated = false;
 
     function setStatus(text, isError = false) {
       statusEl.textContent = text;
@@ -431,6 +637,582 @@
         );
       } catch (_) {
         // Ignore storage failures (quota or private mode restrictions).
+      }
+    }
+
+    function slimMediaItemForHistory(item) {
+      const sizes = item?.media_details?.sizes || {};
+      const pickSize = (size) => (
+        size?.source_url ? { source_url: size.source_url } : undefined
+      );
+      return {
+        id: item.id,
+        source_url: item.source_url,
+        media_type: item.media_type,
+        mime_type: item.mime_type,
+        post: item.post,
+        date: item.date,
+        date_gmt: item.date_gmt,
+        title: item.title,
+        alt_text: item.alt_text,
+        slug: item.slug,
+        caption: item.caption,
+        featured_media_src_url: item.featured_media_src_url,
+        media_details: {
+          duration: item?.media_details?.duration,
+          length: item?.media_details?.length,
+          filesize: item?.media_details?.filesize,
+          file_size: item?.media_details?.file_size,
+          sizes: {
+            medium: pickSize(sizes.medium),
+            thumbnail: pickSize(sizes.thumbnail),
+            full: pickSize(sizes.full)
+          }
+        }
+      };
+    }
+
+    function createHistoryId() {
+      return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function historyConditionKey(entry) {
+      const c = entry?.conditions || {};
+      return [
+        "load",
+        c.siteUrl || "",
+        String(c.maxPages ?? ""),
+        String(c.startPage ?? ""),
+        String(c.year ?? ""),
+        String(c.month ?? "")
+      ].join("\0");
+    }
+
+    function openHistoryDb() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error("IndexedDB unavailable"));
+          return;
+        }
+        const request = indexedDB.open(HISTORY_DB_NAME, 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(HISTORY_STORE)) {
+            db.createObjectStore(HISTORY_STORE, { keyPath: "id" });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function loadHistoryFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(HISTORY_LS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveHistoryToLocalStorage(entries) {
+      localStorage.setItem(HISTORY_LS_KEY, JSON.stringify(entries));
+    }
+
+    async function loadHistoryEntries() {
+      try {
+        const db = await openHistoryDb();
+        const entries = await new Promise((resolve, reject) => {
+          const tx = db.transaction(HISTORY_STORE, "readonly");
+          const request = tx.objectStore(HISTORY_STORE).getAll();
+          request.onsuccess = () => resolve(request.result || []);
+          request.onerror = () => reject(request.error);
+        });
+        db.close();
+        return entries
+          .filter((entry) => entry && Array.isArray(entry.items))
+          .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+      } catch (_) {
+        return loadHistoryFromLocalStorage()
+          .filter((entry) => entry && Array.isArray(entry.items))
+          .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+      }
+    }
+
+    async function persistHistoryEntries(entries) {
+      const trimmed = entries.slice(0, HISTORY_LIMIT);
+      try {
+        const db = await openHistoryDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(HISTORY_STORE, "readwrite");
+          const store = tx.objectStore(HISTORY_STORE);
+          store.clear();
+          trimmed.forEach((entry) => store.put(entry));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+        try {
+          localStorage.removeItem(HISTORY_LS_KEY);
+        } catch (_) {
+          // Ignore cleanup failures.
+        }
+      } catch (_) {
+        try {
+          saveHistoryToLocalStorage(trimmed);
+        } catch (error) {
+          throw new Error("履歴の保存に失敗しました。保存容量の上限に達している可能性があります。");
+        }
+      }
+    }
+
+    async function saveHistoryEntries(entries) {
+      let next = entries.slice(0, HISTORY_LIMIT);
+      if (next.length === 0) {
+        await persistHistoryEntries([]);
+        historyCache = [];
+        historyMutated = true;
+        return;
+      }
+      while (next.length > 0) {
+        try {
+          await persistHistoryEntries(next);
+          historyCache = next;
+          historyMutated = true;
+          return;
+        } catch (error) {
+          if (next.length <= 1) throw error;
+          next = next.slice(0, -1);
+        }
+      }
+    }
+
+    function historyDomainKey(entry) {
+      const siteUrl = String(entry?.conditions?.siteUrl || "").trim();
+      if (!siteUrl) return "(ドメイン不明)";
+      try {
+        const withProtocol = /^https?:\/\//i.test(siteUrl) ? siteUrl : `https://${siteUrl}`;
+        const hostname = new URL(withProtocol).hostname.replace(/^www\./i, "");
+        return hostname || siteUrl;
+      } catch (_) {
+        return siteUrl;
+      }
+    }
+
+    function compareHistoryEntries(a, b) {
+      const createdDiff = String(b.entry.createdAt || "").localeCompare(String(a.entry.createdAt || ""));
+      if (createdDiff !== 0) return createdDiff;
+      return describeHistoryEntry(a.entry).title.localeCompare(describeHistoryEntry(b.entry).title, "ja");
+    }
+
+    function groupHistoryRows(rows) {
+      const groups = new Map();
+      rows.forEach((row) => {
+        const domain = historyDomainKey(row.entry);
+        if (!groups.has(domain)) groups.set(domain, []);
+        groups.get(domain).push(row);
+      });
+      return [...groups.entries()]
+        .map(([domain, items]) => ({
+          domain,
+          items: items.slice().sort(compareHistoryEntries)
+        }))
+        .sort((left, right) => left.domain.localeCompare(right.domain, "ja"));
+    }
+
+    function describeHistoryEntry(entry) {
+      const conditions = entry?.conditions || {};
+      const siteUrl = conditions.siteUrl || "-";
+      const parts = [];
+      if (conditions.year) {
+        parts.push(`${conditions.year}年${conditions.month ? `${conditions.month}月` : ""}`);
+      } else {
+        parts.push("年月: すべて");
+      }
+      const startPage = conditions.startPage ? Number(conditions.startPage) : 1;
+      if (startPage > 1) {
+        parts.push(`開始 ${startPage} ページ`);
+      }
+      if (conditions.maxPages) {
+        parts.push(`最大 ${conditions.maxPages} ページ`);
+      } else {
+        parts.push("ページ: すべて");
+      }
+      return {
+        badge: "取得",
+        title: parts.join(" / "),
+        siteUrl
+      };
+    }
+
+    function parseSearchTerms(value) {
+      return String(value || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+    }
+
+    function getStoredMediaFilename(item) {
+      if (!item?.source_url) return "";
+      try {
+        const raw = new URL(item.source_url).pathname.split("/").pop() || "";
+        let decoded = raw;
+        try {
+          decoded = decodeURIComponent(raw);
+        } catch (_) {
+          decoded = raw;
+        }
+        return `${raw}\n${decoded}`.toLowerCase();
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function mediaFilenameMatches(item, terms) {
+      if (!terms.length) return true;
+      const filename = getStoredMediaFilename(item);
+      return terms.every((term) => filename.includes(term));
+    }
+
+    function getHistoryFilenameTerms() {
+      return parseSearchTerms(historyFilenameInput.value);
+    }
+
+    function collectHistoryFilenameMatches(terms) {
+      const seen = new Set();
+      const matches = [];
+      historyCache.forEach((entry) => {
+        (entry.items || []).forEach((item) => {
+          if (!mediaFilenameMatches(item, terms)) return;
+          const key = String(item.id ?? item.source_url ?? "");
+          if (!key || seen.has(key)) return;
+          seen.add(key);
+          matches.push({ item, entry });
+        });
+      });
+      return matches;
+    }
+
+    function setHistoryControlsDisabled(disabled) {
+      historySearchFromKeywordBtn.disabled = disabled;
+      historySearchBtn.disabled = disabled;
+      historyFilenameInput.disabled = disabled;
+      clearHistoryBtn.disabled = disabled;
+      if (historyListEl) {
+        historyListEl.querySelectorAll("button").forEach((button) => {
+          button.disabled = disabled;
+        });
+      }
+    }
+
+    function appendHistoryItem(parent, { entry, matchCount }) {
+      const label = describeHistoryEntry(entry);
+      const item = document.createElement("div");
+      item.className = "history-item";
+      if (entry.id === activeHistoryId) {
+        item.classList.add("is-active");
+      }
+
+      const main = document.createElement("div");
+      main.className = "history-item-main";
+
+      const title = document.createElement("div");
+      title.className = "history-item-title";
+      title.textContent = `${label.badge} / ${label.title}`;
+      main.appendChild(title);
+
+      const meta = document.createElement("div");
+      meta.className = "history-item-meta";
+      const when = entry.createdAt ? new Date(entry.createdAt).toLocaleString() : "-";
+      const count = Number.isFinite(entry.itemCount) ? entry.itemCount : (entry.items || []).length;
+      [
+        label.siteUrl,
+        `${count.toLocaleString()} 件`,
+        matchCount > 0 ? `ファイル名一致 ${matchCount.toLocaleString()} 件` : "",
+        when
+      ].filter(Boolean).forEach((text) => {
+        const span = document.createElement("span");
+        span.textContent = text;
+        meta.appendChild(span);
+      });
+      main.appendChild(meta);
+
+      const actions = document.createElement("div");
+      actions.className = "history-item-actions";
+
+      const restoreBtn = document.createElement("button");
+      restoreBtn.type = "button";
+      restoreBtn.textContent = "表示";
+      restoreBtn.disabled = loadBtn.disabled;
+      restoreBtn.addEventListener("click", () => restoreHistoryEntry(entry));
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "ghost";
+      deleteBtn.textContent = "削除";
+      deleteBtn.disabled = loadBtn.disabled;
+      deleteBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        deleteHistoryEntry(entry.id);
+      });
+
+      actions.appendChild(restoreBtn);
+      actions.appendChild(deleteBtn);
+      item.appendChild(main);
+      item.appendChild(actions);
+      item.addEventListener("click", (event) => {
+        if (event.target.closest("button")) return;
+        restoreHistoryEntry(entry);
+      });
+      parent.appendChild(item);
+    }
+
+    function renderHistoryDomainBar(domain, count) {
+      const bar = document.createElement("div");
+      bar.className = "history-domain-bar";
+
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "ghost";
+      backBtn.textContent = "ドメイン一覧";
+      backBtn.disabled = loadBtn.disabled;
+      backBtn.addEventListener("click", () => {
+        selectedHistoryDomain = null;
+        renderHistoryList();
+      });
+
+      const current = document.createElement("div");
+      current.className = "history-domain-current";
+      current.textContent = domain;
+
+      const countEl = document.createElement("div");
+      countEl.className = "history-domain-count";
+      countEl.textContent = `${count.toLocaleString()} 件`;
+
+      bar.appendChild(backBtn);
+      bar.appendChild(current);
+      bar.appendChild(countEl);
+      return bar;
+    }
+
+    function renderHistoryList() {
+      if (!historyListEl) return;
+      if (!historyCache.length) {
+        selectedHistoryDomain = null;
+        historyListEl.innerHTML = '<div class="history-empty">まだ取得履歴はありません。取得完了後にここに残ります。</div>';
+        return;
+      }
+
+      if (
+        selectedHistoryDomain &&
+        !historyCache.some((entry) => historyDomainKey(entry) === selectedHistoryDomain)
+      ) {
+        selectedHistoryDomain = null;
+      }
+
+      const terms = getHistoryFilenameTerms();
+      const visibleEntries = terms.length
+        ? historyCache
+            .map((entry) => ({
+              entry,
+              matchCount: (entry.items || []).filter((item) => mediaFilenameMatches(item, terms)).length
+            }))
+            .filter((row) => row.matchCount > 0)
+        : historyCache.map((entry) => ({ entry, matchCount: 0 }));
+      const groups = groupHistoryRows(visibleEntries);
+
+      historyListEl.innerHTML = "";
+
+      if (selectedHistoryDomain) {
+        const group = groups.find((item) => item.domain === selectedHistoryDomain);
+        const items = group ? group.items : [];
+        historyListEl.appendChild(renderHistoryDomainBar(selectedHistoryDomain, items.length));
+        if (!items.length) {
+          const emptyEl = document.createElement("div");
+          emptyEl.className = "history-empty";
+          emptyEl.textContent = terms.length
+            ? `このドメインの履歴に「${terms.join(" ")}」を含むファイル名はありません。`
+            : "このドメインの履歴はありません。";
+          historyListEl.appendChild(emptyEl);
+          return;
+        }
+        items.forEach((row) => appendHistoryItem(historyListEl, row));
+        return;
+      }
+
+      if (!groups.length) {
+        const emptyEl = document.createElement("div");
+        emptyEl.className = "history-empty";
+        emptyEl.textContent = `取得履歴に「${terms.join(" ")}」を含むファイル名はありません。`;
+        historyListEl.appendChild(emptyEl);
+        return;
+      }
+
+      groups.forEach(({ domain, items }) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "history-domain";
+        button.disabled = loadBtn.disabled;
+        button.addEventListener("click", () => {
+          selectedHistoryDomain = domain;
+          renderHistoryList();
+        });
+
+        const name = document.createElement("span");
+        name.className = "history-domain-name";
+        name.textContent = domain;
+
+        const count = document.createElement("span");
+        count.className = "history-domain-count";
+        count.textContent = `${items.length.toLocaleString()} 件`;
+
+        button.appendChild(name);
+        button.appendChild(count);
+        historyListEl.appendChild(button);
+      });
+    }
+
+    function searchHistoryByFilename(query) {
+      if (loadBtn.disabled) return;
+
+      if (query !== undefined) {
+        historyFilenameInput.value = String(query);
+      }
+
+      const terms = getHistoryFilenameTerms();
+      if (!terms.length) {
+        renderHistoryList();
+        setStatus("ファイル名を入力してください。", true);
+        return;
+      }
+
+      const matches = collectHistoryFilenameMatches(terms);
+      activeHistoryId = null;
+      resetMediaGrid();
+      keywordFilterInput.value = terms.join(" ");
+      document.querySelector('input[name="mediaType"][value="all"]').checked = true;
+      document.querySelector('input[name="usageFilter"][value="all"]').checked = true;
+      targetHostEl.textContent = "対象: 取得履歴";
+
+      currentMedia = matches.map(({ item }) => item);
+      const displayedCount = renderCurrentMediaByFilter();
+
+      if (displayedCount === 0) {
+        gridEl.innerHTML = '<div class="empty-filter">取得履歴に一致するファイル名はありません。</div>';
+        setStatus(`履歴からファイル名検索: 「${terms.join(" ")}」 0 件`);
+      } else {
+        setStatus(`履歴からファイル名検索: 「${terms.join(" ")}」 ${displayedCount.toLocaleString()} 件`);
+      }
+      renderHistoryList();
+    }
+
+    function searchHistoryFromKeyword() {
+      const query = keywordFilterInput.value.trim() || historyFilenameInput.value.trim();
+      searchHistoryByFilename(query);
+    }
+
+    async function addHistoryEntry(entry) {
+      const existing = await loadHistoryEntries();
+      const key = historyConditionKey(entry);
+      const withoutDup = existing.filter((item) => historyConditionKey(item) !== key);
+      await saveHistoryEntries([entry, ...withoutDup]);
+      renderHistoryList();
+    }
+
+    async function saveCurrentHistory(conditions) {
+      if (!currentMedia.length) return;
+
+      const entry = {
+        id: createHistoryId(),
+        createdAt: new Date().toISOString(),
+        type: "load",
+        conditions: {
+          siteUrl: conditions.siteUrl,
+          maxPages: conditions.maxPages ?? "",
+          startPage: conditions.startPage ?? "",
+          year: conditions.year ?? "",
+          month: conditions.month ?? ""
+        },
+        items: currentMedia.map((item) => slimMediaItemForHistory(item)),
+        itemCount: currentMedia.length
+      };
+
+      try {
+        selectedHistoryDomain = historyDomainKey(entry);
+        await addHistoryEntry(entry);
+        activeHistoryId = entry.id;
+        renderHistoryList();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "履歴の保存に失敗しました。";
+        setStatus(`${statusEl.textContent}（${message}）`.trim(), true);
+      }
+    }
+
+    function restoreSelectValue(selectEl, value, fallback = "") {
+      const next = value === null || value === undefined || value === "" ? fallback : String(value);
+      const hasOption = [...selectEl.options].some((option) => option.value === next);
+      selectEl.value = hasOption ? next : fallback;
+    }
+
+    function restoreHistoryEntry(entry) {
+      if (!entry || loadBtn.disabled) return;
+
+      const conditions = entry.conditions || {};
+      if (conditions.siteUrl) {
+        siteUrlInput.value = conditions.siteUrl;
+      }
+      restoreSelectValue(maxPagesInput, conditions.maxPages, "");
+      restoreSelectValue(startPageInput, conditions.startPage, "");
+      restoreSelectValue(yearFilterInput, conditions.year, "");
+      restoreSelectValue(monthFilterInput, conditions.month, "");
+      if (yearFilterInput.value === "") {
+        monthFilterInput.value = "";
+      }
+
+      activeHistoryId = entry.id;
+      targetHostEl.textContent = `対象: ${conditions.siteUrl || "-"}`;
+      keywordFilterInput.value = getHistoryFilenameTerms().join(" ");
+      document.querySelector('input[name="mediaType"][value="all"]').checked = true;
+      document.querySelector('input[name="usageFilter"][value="all"]').checked = true;
+
+      currentMedia = (entry.items || []).slice();
+      resetMediaGrid();
+      const displayedCount = renderCurrentMediaByFilter();
+
+      if (displayedCount === 0) {
+        gridEl.innerHTML = '<div class="empty-filter">この履歴に保存されたメディアはありません。</div>';
+      }
+
+      const label = describeHistoryEntry(entry);
+      const when = entry.createdAt ? new Date(entry.createdAt).toLocaleString() : "";
+      setStatus(`履歴から表示: ${label.badge}「${label.title}」 ${currentMedia.length.toLocaleString()} 件${when ? ` / ${when}` : ""}`);
+      renderHistoryList();
+    }
+
+    async function deleteHistoryEntry(id) {
+      const next = historyCache.filter((entry) => entry.id !== id);
+      try {
+        await saveHistoryEntries(next);
+        if (activeHistoryId === id) {
+          activeHistoryId = null;
+        }
+        renderHistoryList();
+        setStatus("選択した履歴を削除しました。");
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(`エラー: ${message}`, true);
+      }
+    }
+
+    async function clearHistory() {
+      const ok = window.confirm("保存されている取得履歴をすべて削除しますか？");
+      if (!ok) return;
+      try {
+        await saveHistoryEntries([]);
+        activeHistoryId = null;
+        renderHistoryList();
+        setStatus("取得履歴をすべて削除しました。");
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(`エラー: ${message}`, true);
       }
     }
 
@@ -825,10 +1607,12 @@
 
     async function loadMedia() {
       loadBtn.disabled = true;
+      setHistoryControlsDisabled(true);
       resetMediaGrid();
       updateResultCounts(0, 0);
       currentMedia = [];
       keywordFilterInput.value = "";
+      activeHistoryId = null;
 
       try {
         const baseUrl = normalizeBaseUrl(siteUrlInput.value);
@@ -860,6 +1644,16 @@
         } else {
           setStatus(`完了(新規取得): ${countLabel}を表示しました。`);
         }
+
+        if (currentMedia.length > 0) {
+          await saveCurrentHistory({
+            siteUrl: baseUrl,
+            maxPages: maxPages ?? "",
+            startPage: startPage === 1 ? "" : startPage,
+            year: year ?? "",
+            month: month ?? ""
+          });
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         setStatus(
@@ -868,6 +1662,8 @@
         );
       } finally {
         loadBtn.disabled = false;
+        setHistoryControlsDisabled(false);
+        renderHistoryList();
       }
     }
 
@@ -888,6 +1684,19 @@
     }
 
     loadBtn.addEventListener("click", loadMedia);
+    historySearchFromKeywordBtn.addEventListener("click", searchHistoryFromKeyword);
+    historySearchBtn.addEventListener("click", () => searchHistoryByFilename());
+    historyFilenameInput.addEventListener("input", renderHistoryList);
+    historyFilenameInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !historySearchBtn.disabled) {
+        searchHistoryByFilename();
+      }
+      if (event.key === "Escape") {
+        historyFilenameInput.value = "";
+        renderHistoryList();
+      }
+    });
+    clearHistoryBtn.addEventListener("click", clearHistory);
     mediaFilterEl.addEventListener("change", handleFilterChange);
     keywordFilterInput.addEventListener("input", () => {
       clearTimeout(keywordFilterTimer);
@@ -911,6 +1720,20 @@
         loadMedia();
       }
     });
+
+    (async function initHistory() {
+      try {
+        const entries = await loadHistoryEntries();
+        if (!historyMutated) {
+          historyCache = entries;
+        }
+      } catch (_) {
+        if (!historyMutated) {
+          historyCache = [];
+        }
+      }
+      renderHistoryList();
+    })();
   </script>
 </body>
 </html>

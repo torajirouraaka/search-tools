@@ -623,7 +623,7 @@
 
       <div class="note-list">
         <div>キーワード検索は <code>/wp-json/wp/v2/media?search=</code> を使います。件数は取得の上限です。同じキーワードはキャッシュから表示します。</div>
-        <div>開始IDから指定件数分の連番IDを、<code>/wp-json/wp/v2/media/{ID}</code> で確認します。404（投稿などメディア以外のID）はスキップします。</div>
+        <div>開始IDから指定件数分の連番IDを、<code>/wp-json/wp/v2/media/{ID}</code> で確認します。404（投稿などメディア以外のID）はスキップします。同じサイトで取得済みのIDがある場合は、その最大IDの次の番号から始まります。</div>
         <div>一覧のプレビューは画像なら medium / thumbnail、なければ <code>source_url</code> を使います。リンク先は常に <code>source_url</code> です。</div>
         <div>取得結果はローカルストレージに保存します。同じサイト・IDは次回以降 API を呼ばずキャッシュから表示します。</div>
         <div>検索条件と一致したメディア一覧は、この端末の IndexedDB（利用できない場合はローカルストレージ）に検索履歴として保存します。保存済みのメディアはファイル名で履歴から再検索できます。</div>
@@ -761,6 +761,20 @@
 
     function getCacheKey(baseUrl, id) {
       return `${CACHE_PREFIX}${baseUrl}:${id}`;
+    }
+
+    function getLastFetchedMediaId(baseUrl) {
+      const prefix = `${CACHE_PREFIX}${baseUrl}:`;
+      let lastId = null;
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith(prefix)) continue;
+        const suffix = key.slice(prefix.length);
+        if (!/^\d+$/.test(suffix)) continue;
+        const id = parseInt(suffix, 10);
+        if (lastId === null || id > lastId) lastId = id;
+      }
+      return lastId;
     }
 
     function loadCachedMedia(baseUrl, id) {
@@ -2235,13 +2249,21 @@
       let controller = null;
       try {
         const baseUrl = normalizeBaseUrl(siteUrlInput.value);
-        const start = parseNumericInput(rangeStartInput.value, "開始ID");
+        const requestedStart = parseNumericInput(rangeStartInput.value, "開始ID");
         const count = parseNumericInput(rangeCountInput.value, "件数");
         const concurrency = parseInt(concurrencyInput.value, 10);
         const requestIntervalMs = parseInt(requestIntervalInput.value, 10);
 
         if (count < 1) {
           throw new Error("件数は1以上を指定してください。");
+        }
+
+        const lastFetchedId = getLastFetchedMediaId(baseUrl);
+        const start = lastFetchedId !== null && requestedStart <= lastFetchedId
+          ? lastFetchedId + 1
+          : requestedStart;
+        if (start !== requestedStart) {
+          rangeStartInput.value = String(start);
         }
 
         const end = start + count - 1;
@@ -2266,7 +2288,10 @@
         const perSecond = requestIntervalMs > 0
           ? (concurrency / (requestIntervalMs / 1000)).toFixed(1)
           : String(concurrency);
-        setStatus(`${total.toLocaleString()} 件をチェック中（並列 ${concurrency}・約 ${perSecond} 件/秒・キャッシュ優先）...`);
+        const continuedLabel = start !== requestedStart
+          ? `取得済みID ${lastFetchedId.toLocaleString()} の次（${start.toLocaleString()}）から、`
+          : "";
+        setStatus(`${continuedLabel}${total.toLocaleString()} 件をチェック中（並列 ${concurrency}・約 ${perSecond} 件/秒・キャッシュ優先）...`);
 
         const stats = { cacheHits: 0, apiFetches: 0 };
         await scanRange({

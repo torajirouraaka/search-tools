@@ -302,6 +302,11 @@
       color: #6ee7b7;
     }
 
+    .kind-file {
+      background: rgba(167, 139, 250, 0.16);
+      color: #c4b5fd;
+    }
+
     .empty {
       grid-column: 1 / -1;
       padding: 24px;
@@ -624,7 +629,7 @@
       <div class="note-list">
         <div>キーワード検索は <code>/wp-json/wp/v2/media?search=</code> を使います。件数は取得の上限です。同じキーワードはキャッシュから表示します。</div>
         <div>開始IDから指定件数分の連番IDを、<code>/wp-json/wp/v2/media/{ID}</code> で確認します。404（投稿などメディア以外のID）はスキップします。同じサイトで取得済みのIDがある場合は、その最大IDの次の番号から始まります。</div>
-        <div>一覧のプレビューは画像なら medium / thumbnail、なければ <code>source_url</code> を使います。リンク先は常に <code>source_url</code> です。</div>
+        <div>一覧のプレビューは画像なら medium / thumbnail、なければ <code>source_url</code> を使います。zip や PDF など画像・動画・音声以外のファイルも表示し、種類名を出します。リンク先は常に <code>source_url</code> です。</div>
         <div>取得結果はローカルストレージに保存します。同じサイト・IDは次回以降 API を呼ばずキャッシュから表示します。</div>
         <div>検索条件と一致したメディア一覧は、この端末の IndexedDB（利用できない場合はローカルストレージ）に検索履歴として保存します。保存済みのメディアはファイル名で履歴から再検索できます。</div>
         <div>同時チェック数 N・リクエスト間隔 T 秒の場合、約 N 件/T 秒で並列チェックします。キャッシュ済みのIDは待機しません。CORS 制限があるサイトでは取得できません。</div>
@@ -669,6 +674,7 @@
         <label><input type="radio" name="mediaType" value="image"> 画像</label>
         <label><input type="radio" name="mediaType" value="video"> 動画</label>
         <label><input type="radio" name="mediaType" value="audio"> 音声</label>
+        <label><input type="radio" name="mediaType" value="file"> その他</label>
       </div>
       <div id="grid" class="grid">
         <div class="empty">ドメインと開始ID・件数、または検索キーワードを入力してください。</div>
@@ -714,7 +720,7 @@
     const RATE_LIMIT_MAX_BACKOFF_MS = 60000;
     const MEDIA_FIELDS = "id,source_url,media_type,mime_type,media_details,title,alt_text,slug,caption";
     const SEARCH_PER_PAGE = 100;
-    const CACHE_PREFIX = "wp-media-range-cache-v1:";
+    const CACHE_PREFIX = "wp-media-range-cache-v2:";
     const HISTORY_DB_NAME = "wp-media-range-history";
     const HISTORY_STORE = "entries";
     const HISTORY_LS_KEY = "wp-media-range-history-v1";
@@ -1514,14 +1520,52 @@
       if (mime.startsWith("video/")) return "video";
       if (mime.startsWith("image/")) return "image";
       if (mime.startsWith("audio/")) return "audio";
+      if (item.source_url || mime || item.media_type) return "file";
       return null;
     }
 
-    function kindLabel(kind) {
+    function fileTypeLabel(item) {
+      const mime = String(item?.mime_type || "").toLowerCase();
+      const known = {
+        "application/zip": "ZIP",
+        "application/x-zip": "ZIP",
+        "application/x-zip-compressed": "ZIP",
+        "application/pdf": "PDF",
+        "application/json": "JSON",
+        "application/gzip": "GZ",
+        "application/x-rar-compressed": "RAR",
+        "application/vnd.rar": "RAR",
+        "application/x-7z-compressed": "7Z",
+        "text/plain": "TXT",
+        "text/csv": "CSV",
+        "application/msword": "DOC",
+        "application/vnd.ms-excel": "XLS",
+        "application/vnd.ms-powerpoint": "PPT",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PPTX"
+      };
+      if (known[mime]) return known[mime];
+
+      const subtype = (mime.split("/")[1] || "").split("+")[0].replace(/^x-/, "").replace(/^vnd\./, "");
+      if (/^[a-z0-9]{1,8}$/.test(subtype)) return subtype.toUpperCase();
+
+      try {
+        const name = decodeURIComponent(new URL(item.source_url).pathname.split("/").pop() || "");
+        const ext = name.includes(".") ? name.split(".").pop() : "";
+        if (ext && /^[a-z0-9]{1,8}$/i.test(ext)) return ext.toUpperCase();
+      } catch (_) {
+        return "ファイル";
+      }
+      return "ファイル";
+    }
+
+    function kindLabel(kind, item) {
       if (kind === "image") return "画像";
       if (kind === "video") return "動画";
       if (kind === "audio") return "音声";
-      return kind;
+      if (kind === "file") return fileTypeLabel(item);
+      return kind || "ファイル";
     }
 
     function pickImagePreviewUrl(item) {
@@ -1622,6 +1666,7 @@
         decodeTitle(item),
         item.slug,
         item.caption?.rendered,
+        item.mime_type,
         String(item.id ?? "")
       ]
         .filter(Boolean)
@@ -1813,7 +1858,7 @@
       } else {
         const placeholder = document.createElement("div");
         placeholder.className = "thumb-placeholder";
-        placeholder.textContent = "MEDIA";
+        placeholder.textContent = kindLabel(kind, item);
         card.appendChild(placeholder);
       }
 
@@ -1839,7 +1884,7 @@
       if (kind) {
         const typeBadge = document.createElement("span");
         typeBadge.className = `kind-badge kind-${kind}`;
-        typeBadge.textContent = kindLabel(kind);
+        typeBadge.textContent = kindLabel(kind, item);
         badgeRow.appendChild(typeBadge);
       }
 
@@ -1944,7 +1989,7 @@
           throw new Error("WordPress REST API の JSON を解析できませんでした。");
         }
 
-        if (!data || !data.source_url || !getMediaKind(data)) {
+        if (!data?.source_url) {
           saveCachedMedia(baseUrl, id, { exists: false });
           return false;
         }
@@ -2420,7 +2465,7 @@
           updateProgress(page, totalPages);
 
           for (const item of result.data) {
-            if (!item?.source_url || !getMediaKind(item)) continue;
+            if (!item?.source_url) continue;
             const slim = slimMediaItem(item, baseUrl);
             saveCachedMedia(baseUrl, item.id, { exists: true, item: slim });
             collected.push(slim);
